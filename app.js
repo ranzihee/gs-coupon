@@ -51,7 +51,7 @@
   let currentPastel = 'pastel-peach';
   let currentTheme = 'light';
   let showDoneInKanban = false;
-  let showDoneInGallery = false;
+  let selectedMonth = getTodayStr().slice(0, 7); // 'YYYY-MM' 또는 'ALL'
   let editingId = null;
   let formStatus = '보유중';
   let urgentSort = { key: 'dday', dir: 'asc' };
@@ -401,13 +401,15 @@
     const sold = targetDone.filter((c) => c.status === '판매완료');
     const used = targetDone.filter((c) => c.status === '사용완료');
     const cashTotal = sold.reduce((s, c) => s + (Number(c.soldPrice) || 0), 0);
-    const soldListTotal = sold.reduce((s, c) => s + (Number(c.listPrice) || 0), 0);
-    const rate = soldListTotal > 0 ? Math.round((cashTotal / soldListTotal) * 100) : 0;
+    const ratedSold = sold.filter((c) => Number(c.listPrice) > 0 && Number(c.soldPrice) > 0);
+    const ratedSoldCash = ratedSold.reduce((s, c) => s + Number(c.soldPrice), 0);
+    const ratedSoldList = ratedSold.reduce((s, c) => s + Number(c.listPrice), 0);
+    const rate = ratedSoldList > 0 ? Math.round((ratedSoldCash / ratedSoldList) * 100) : null;
     const savedTotal = used.reduce((s, c) => s + (Number(c.listPrice) || 0), 0);
 
     document.getElementById('statMonthLabel').textContent = labelPrefix;
     document.getElementById('statCashTotal').textContent = won(cashTotal);
-    document.getElementById('statCashRate').textContent = `현금화율 ${rate}%`;
+    document.getElementById('statCashRate').textContent = rate !== null ? `현금화율 ${rate}%` : '정가 미입력';
     document.getElementById('statSavedBrief').textContent = `직접 사용 절약 ${won(savedTotal)}`;
     document.getElementById('statBenefitTotal').textContent = `총 이벤트 혜택: ${won(cashTotal + savedTotal)} (판매 ${sold.length} · 사용 ${used.length})`;
   }
@@ -554,107 +556,30 @@
     `;
   }
 
-  // 뷰 3: 하이브리드 카드 갤러리 (보유 · 판매 · 예약 분류!)
-  function renderGalleryCard(c) {
-    return `
-      <button type="button" data-open-coupon="${esc(c.id)}" class="gallery-card">
-        <div class="gallery-cover">
-          <div class="coupon-card-row">
-            <strong style="font-size:12px;">${esc(c.brand || c.category || '쿠폰')}</strong>
-            ${getDDayBadge(c)}
-          </div>
-          <div class="barcode-box">
-            <div class="barcode-bars" aria-hidden="true"></div>
-            <div class="barcode-label mono">🔐 ${esc(c.storage || '보안 폴더')} · ${c.pinLast4 ? `#${esc(c.pinLast4)}` : '핀 미입력'}</div>
-          </div>
-        </div>
-        <div class="gallery-body">
-          <div class="coupon-card-title">${esc(c.name)}</div>
-          <div class="coupon-card-row tabular" style="color:var(--text-muted);">
-            <span>📥 ${esc(c.acquired || '-')}</span>
-            <span>만료 ~${esc(c.expiry || '-')}</span>
-          </div>
-          <div class="coupon-card-row tabular">
-            <span style="color:var(--text-muted);">${esc(c.line || '본회선')}</span>
-            <strong>${c.status === '판매완료' ? `판매 ${won(c.soldPrice)}` : `정가 ${won(c.listPrice)}`}</strong>
-          </div>
-          ${c.status === '판매중'
-            ? `<div style="font-size:12px;color:var(--warning);">⚠️ 당근 게시중 · 희망 ${won(c.askPrice)}</div>`
-            : c.status === '예약중'
-              ? `<div style="font-size:12px;color:var(--primary);">🤝 입금 확인 후 보안 폴더에서 전송</div>`
-              : `<div class="coupon-card-sub">📌 ${esc(c.source || '이벤트')}</div>`}
-        </div>
-      </button>
-    `;
+  // 뷰 3: 월별 정산 (월 선택 + 전 컬럼 오름/내림차순)
+  function getAvailableMonths(allDone) {
+    const currentYm = getTodayStr().slice(0, 7);
+    const set = new Set([currentYm]);
+    allDone.forEach((c) => {
+      const ym = (c.completedDate || '').slice(0, 7);
+      if (/^\d{4}-\d{2}$/.test(ym)) set.add(ym);
+    });
+    return Array.from(set).sort((a, b) => b.localeCompare(a));
   }
 
-  function renderGallery(list) {
-    const activeCols = ['보유중', '판매중', '예약중'];
-    const doneCols = ['사용완료', '판매완료'];
-
-    const activeBoard = `
-      <div class="board-grid cols-3">
-        ${activeCols.map((status) => {
-          const items = list
-            .filter((c) => c.status === status)
-            .sort((a, b) => getDDay(a.expiry) - getDDay(b.expiry));
-          const totalList = items.reduce((s, c) => s + (Number(c.listPrice) || 0), 0);
-          const meta = STATUS_META[status];
-          return `
-            <div class="board-col ${meta.tint}">
-              <div class="col-head">
-                <div style="display:flex;align-items:center;gap:6px;">
-                  <span class="pill ${meta.badge}">${meta.dot} ${status}</span>
-                  <span class="tabular" style="font-size:12px;color:var(--text-muted);">${items.length}장</span>
-                </div>
-                <span class="tabular" style="font-size:12px;color:var(--text-muted);">${won(totalList)}</span>
-              </div>
-              <div class="col-desc">${meta.desc}</div>
-              <div class="card-stack">
-                ${items.length === 0
-                  ? `<div class="empty-box">카드 없음</div>`
-                  : items.map(renderGalleryCard).join('')}
-              </div>
-            </div>
-          `;
-        }).join('')}
-      </div>
-    `;
-
-    const doneBoard = showDoneInGallery ? `
-      <div class="archive-section">
-        <strong style="font-size:12px;color:var(--text-muted);">📦 완료 카드 아카이브 (분쟁 대비 보관)</strong>
-        <div class="board-grid cols-2">
-          ${doneCols.map((status) => {
-            const items = list
-              .filter((c) => c.status === status)
-              .sort((a, b) => (b.completedDate || '').localeCompare(a.completedDate || ''));
-            const meta = STATUS_META[status];
-            return `
-              <div class="board-col ${meta.tint}">
-                <div class="col-head">
-                  <div style="display:flex;align-items:center;gap:6px;">
-                    <span class="pill ${meta.badge}">${meta.dot} ${status}</span>
-                    <span class="tabular" style="font-size:12px;color:var(--text-muted);">${items.length}장</span>
-                  </div>
-                  <span style="font-size:12px;color:var(--text-muted);">${meta.desc}</span>
-                </div>
-                <div class="board-grid cols-2">
-                  ${items.length === 0
-                    ? `<div class="empty-box" style="grid-column:1 / -1;">항목 없음</div>`
-                    : items.map(renderGalleryCard).join('')}
-                </div>
-              </div>
-            `;
-          }).join('')}
-        </div>
-      </div>
-    ` : '';
-
-    return activeBoard + doneBoard;
+  function formatYmLabel(ym) {
+    if (ym === 'ALL') return '전체 기간';
+    const [y, m] = ym.split('-');
+    return `${y}년 ${Number(m)}월`;
   }
 
-  // 뷰 4: 월별 정산 (전 컬럼 오름/내림차순)
+  function shiftMonth(ym, delta) {
+    const base = ym === 'ALL' ? getTodayStr().slice(0, 7) : ym;
+    const [y, m] = base.split('-').map(Number);
+    const dt = new Date(y, m - 1 + delta, 1);
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+  }
+
   function getSettleSortVal(c, key) {
     switch (key) {
       case 'acquired': return c.acquired || '';
@@ -671,41 +596,72 @@
   }
 
   function renderSettlement(list) {
-    const done = list
-      .filter((c) => ['판매완료', '사용완료'].includes(c.status))
+    const allDone = list.filter((c) => ['판매완료', '사용완료'].includes(c.status));
+    const months = getAvailableMonths(allDone);
+    if (selectedMonth !== 'ALL' && !months.includes(selectedMonth)) {
+      months.push(selectedMonth);
+      months.sort((a, b) => b.localeCompare(a));
+    }
+
+    const done = allDone
+      .filter((c) => selectedMonth === 'ALL' || (c.completedDate || '').startsWith(selectedMonth))
       .sort((a, b) => compareValues(getSettleSortVal(a, settleSort.key), getSettleSortVal(b, settleSort.key), settleSort.dir));
 
     const totalList = done.reduce((s, c) => s + (Number(c.listPrice) || 0), 0);
-    const totalSold = done.filter((c) => c.status === '판매완료').reduce((s, c) => s + (Number(c.soldPrice) || 0), 0);
-    const soldList = done.filter((c) => c.status === '판매완료').reduce((s, c) => s + (Number(c.listPrice) || 0), 0);
-    const totalUsed = done.filter((c) => c.status === '사용완료').reduce((s, c) => s + (Number(c.listPrice) || 0), 0);
-    const avgRate = soldList > 0 ? Math.round((totalSold / soldList) * 100) : 0;
+    const sold = done.filter((c) => c.status === '판매완료');
+    const used = done.filter((c) => c.status === '사용완료');
+    const totalSold = sold.reduce((s, c) => s + (Number(c.soldPrice) || 0), 0);
+    const ratedSold = sold.filter((c) => Number(c.listPrice) > 0 && Number(c.soldPrice) > 0);
+    const ratedSoldCash = ratedSold.reduce((s, c) => s + Number(c.soldPrice), 0);
+    const ratedSoldList = ratedSold.reduce((s, c) => s + Number(c.listPrice), 0);
+    const avgRateText = ratedSoldList > 0 ? `${Math.round((ratedSoldCash / ratedSoldList) * 100)}%` : '-';
+    const totalUsed = used.reduce((s, c) => s + (Number(c.listPrice) || 0), 0);
+
+    const monthBarHtml = `
+      <div class="month-bar">
+        <div class="month-controls">
+          <button id="btnPrevMonth" type="button" class="btn btn-sm" title="이전 달">◀</button>
+          <select id="selectSettleMonth" class="select tabular" aria-label="정산 월 선택">
+            <option value="ALL" ${selectedMonth === 'ALL' ? 'selected' : ''}>전체 기간 (${allDone.length}건)</option>
+            ${months.map((ym) => {
+              const cnt = allDone.filter((c) => (c.completedDate || '').startsWith(ym)).length;
+              return `<option value="${ym}" ${selectedMonth === ym ? 'selected' : ''}>${formatYmLabel(ym)} (${cnt}건)</option>`;
+            }).join('')}
+          </select>
+          <button id="btnNextMonth" type="button" class="btn btn-sm" title="다음 달">▶</button>
+        </div>
+        <div class="month-controls">
+          <button id="btnThisMonth" type="button" class="chip-btn ${selectedMonth === getTodayStr().slice(0, 7) ? 'active' : ''}">이번 달</button>
+          <button id="btnAllMonths" type="button" class="chip-btn ${selectedMonth === 'ALL' ? 'active' : ''}">전체 보기</button>
+        </div>
+      </div>
+    `;
 
     const summaryHtml = `
       <div class="settle-summary">
         <div class="settle-box">
-          <div style="font-size:12px;color:var(--text-muted);">당근 현금 수익 합계</div>
+          <div style="font-size:12px;color:var(--text-muted);">${esc(formatYmLabel(selectedMonth))} 당근 현금 수익</div>
           <div class="tabular" style="font-size:19px;font-weight:800;color:var(--success);margin-top:2px;">${won(totalSold)}</div>
-          <div class="tabular" style="font-size:12px;color:var(--text-muted);">평균 현금화율 ${avgRate}%</div>
+          <div class="tabular" style="font-size:12px;color:var(--text-muted);">판매 ${sold.length}건 · 평균 현금화율 ${avgRateText}</div>
         </div>
         <div class="settle-box">
-          <div style="font-size:12px;color:var(--text-muted);">직접 사용 절약액 (정가 기준)</div>
+          <div style="font-size:12px;color:var(--text-muted);">${esc(formatYmLabel(selectedMonth))} 직접 사용 절약</div>
           <div class="tabular" style="font-size:19px;font-weight:800;margin-top:2px;">${won(totalUsed)}</div>
-          <div style="font-size:12px;color:var(--text-muted);">생활비 방어 효과</div>
+          <div class="tabular" style="font-size:12px;color:var(--text-muted);">직접 사용 ${used.length}건 (정가 기준)</div>
         </div>
         <div class="settle-box">
-          <div style="font-size:12px;color:var(--text-muted);">총 이벤트 성과</div>
+          <div style="font-size:12px;color:var(--text-muted);">${esc(formatYmLabel(selectedMonth))} 총 이벤트 성과</div>
           <div class="tabular" style="font-size:19px;font-weight:800;color:var(--primary);margin-top:2px;">${won(totalSold + totalUsed)}</div>
-          <div class="tabular" style="font-size:12px;color:var(--text-muted);">정가 합계 ${won(totalList)} 중 실질 가치</div>
+          <div class="tabular" style="font-size:12px;color:var(--text-muted);">완료 총 ${done.length}건</div>
         </div>
       </div>
     `;
 
     if (done.length === 0) {
-      return summaryHtml + `<div class="empty-box">완료된 쿠폰이 없습니다. 쿠폰 상태를 <strong>판매완료</strong> 또는 <strong>사용완료</strong>로 변경하면 여기에 자동 집계됩니다.</div>`;
+      return monthBarHtml + summaryHtml + `<div class="empty-box">${esc(formatYmLabel(selectedMonth))}에 완료된 쿠폰이 없습니다. 다른 월을 선택하거나 <strong>전체 보기</strong>를 눌러 확인하세요.</div>`;
     }
 
-    return summaryHtml + `
+    return monthBarHtml + summaryHtml + `
       <div class="table-wrap">
         <table class="data-table">
           <thead>
@@ -730,7 +686,7 @@
                   <td class="tabular">${esc(c.completedDate || '-')}</td>
                   <td><span class="pill ${STATUS_META[c.status].badge}">${STATUS_META[c.status].dot} ${esc(c.status)}</span></td>
                   <td><strong>${esc(c.name)}</strong></td>
-                  <td class="text-right tabular">${won(c.listPrice)}</td>
+                  <td class="text-right tabular">${Number(c.listPrice) > 0 ? won(c.listPrice) : '-'}</td>
                   <td class="text-right tabular" style="font-weight:700;color:${c.status === '판매완료' ? 'var(--success)' : 'var(--text-muted)'};">
                     ${c.status === '판매완료' ? won(c.soldPrice) : '-'}
                   </td>
@@ -743,10 +699,10 @@
           </tbody>
           <tfoot>
             <tr class="tabular">
-              <td colspan="4">합계 (${done.length}건)</td>
-              <td class="text-right">${won(totalList)}</td>
+              <td colspan="4">${esc(formatYmLabel(selectedMonth))} 합계 (${done.length}건)</td>
+              <td class="text-right">${totalList > 0 ? won(totalList) : '-'}</td>
               <td class="text-right" style="color:var(--success);">${won(totalSold)}</td>
-              <td class="text-right">${avgRate}%</td>
+              <td class="text-right">${avgRateText}</td>
               <td colspan="2"></td>
             </tr>
           </tfoot>
@@ -771,17 +727,9 @@
         <span>⏰ 진행중 쿠폰만 표시 · 열 제목 클릭 시 오름차순(▲)/내림차순(▼) 전환</span>
         <span class="pill tag-neutral">정렬: ${esc(URGENT_LABELS[urgentSort.key])} (${urgentSort.dir === 'asc' ? '오름차순 ▲' : '내림차순 ▼'})</span>
       `;
-    } else if (currentView === 'gallery') {
-      hint.innerHTML = `
-        <span>🖼️ 보유중 · 판매중 · 예약중 상태별 하이브리드 카드 (원본은 보안 폴더 · 여긴 보관 위치 + 핀 뒷4자리)</span>
-        <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;color:var(--text);">
-          <input id="chkShowDoneGallery" type="checkbox" ${showDoneInGallery ? 'checked' : ''} />
-          완료 카드 아카이브 함께 보기
-        </label>
-      `;
     } else {
       hint.innerHTML = `
-        <span>💰 당근 현금 수익 &amp; 직접 사용 절약 정산 · 열 제목 클릭 시 오름/내림차순 정렬</span>
+        <span>💰 월별 당근 현금 수익 &amp; 직접 사용 절약 정산 · 열 제목 클릭 시 오름/내림차순 정렬</span>
         <span class="pill tag-neutral">정렬: ${esc(SETTLE_LABELS[settleSort.key])} (${settleSort.dir === 'asc' ? '오름차순 ▲' : '내림차순 ▼'})</span>
       `;
     }
@@ -801,15 +749,26 @@
 
     if (currentView === 'kanban') container.innerHTML = renderKanban(list);
     else if (currentView === 'urgent') container.innerHTML = renderUrgentTable(list);
-    else if (currentView === 'gallery') container.innerHTML = renderGallery(list);
     else container.innerHTML = renderSettlement(list);
 
     // 동적 바인딩
     const chkK = document.getElementById('chkShowDoneKanban');
     if (chkK) chkK.addEventListener('change', (e) => { showDoneInKanban = e.target.checked; render(); });
 
-    const chkG = document.getElementById('chkShowDoneGallery');
-    if (chkG) chkG.addEventListener('change', (e) => { showDoneInGallery = e.target.checked; render(); });
+    const selMonth = document.getElementById('selectSettleMonth');
+    if (selMonth) selMonth.addEventListener('change', (e) => { selectedMonth = e.target.value; render(); });
+
+    const btnPrevM = document.getElementById('btnPrevMonth');
+    if (btnPrevM) btnPrevM.addEventListener('click', () => { selectedMonth = shiftMonth(selectedMonth, -1); render(); });
+
+    const btnNextM = document.getElementById('btnNextMonth');
+    if (btnNextM) btnNextM.addEventListener('click', () => { selectedMonth = shiftMonth(selectedMonth, 1); render(); });
+
+    const btnThisM = document.getElementById('btnThisMonth');
+    if (btnThisM) btnThisM.addEventListener('click', () => { selectedMonth = getTodayStr().slice(0, 7); render(); });
+
+    const btnAllM = document.getElementById('btnAllMonths');
+    if (btnAllM) btnAllM.addEventListener('click', () => { selectedMonth = 'ALL'; render(); });
 
     container.querySelectorAll('[data-open-coupon]').forEach((el) => {
       el.addEventListener('click', () => openCouponDialog(el.dataset.openCoupon));
