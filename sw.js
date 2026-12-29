@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gs-coupon-v1';
+const CACHE_NAME = 'gs-coupon-v2';
 const STATIC_ASSETS = [
   './',
   './index.html',
