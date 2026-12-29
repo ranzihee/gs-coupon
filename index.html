@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#8b5cf6" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="GS 쿠폰함" />
+  <title>GS 쿠폰 &amp; 당근 관리함</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body class="pastel-peach">
+  <div class="app-shell">
+
+    <!-- 상단 동기화 상태 & 파스텔 배경 / 다크모드 바 -->
+    <div class="top-bar">
+      <div class="top-bar-group">
+        <button id="btnOpenSync" type="button" class="btn btn-sm" title="GitHub 비공개 저장소 동기화 설정">
+          <span id="syncDot">⚪</span>
+          <span id="syncLabel">로컬 저장 (GitHub 미연결)</span>
+        </button>
+        <button id="btnPullSync" type="button" class="btn btn-sm hidden" title="GitHub에서 최신 데이터 불러오기">
+          🔄 새로고침
+        </button>
+      </div>
+
+      <div class="top-bar-group">
+        <button type="button" data-pastel="pastel-peach" class="chip-btn pastel-btn">🌸 피치</button>
+        <button type="button" data-pastel="pastel-mint" class="chip-btn pastel-btn">🌿 민트</button>
+        <button type="button" data-pastel="pastel-lemon" class="chip-btn pastel-btn">🍋 레몬</button>
+        <button type="button" data-pastel="pastel-none" class="chip-btn pastel-btn">☁️ 기본</button>
+        <button id="btnThemeToggle" type="button" class="chip-btn" title="라이트/다크 모드 전환">🌙 다크</button>
+      </div>
+    </div>
+
+    <!-- 메인 타이틀 & 새 쿠폰 등록 버튼 -->
+    <header class="header-main">
+      <div class="brand-row">
+        <div class="brand-icon" aria-hidden="true">🎟️</div>
+        <div>
+          <h1 class="brand-title">GS 쿠폰 &amp; 당근 관리함</h1>
+          <p class="brand-sub">완전 하이브리드 (원본은 보안 폴더 · 여긴 보관 위치 + 핀 뒷4자리) · GitHub 비공개 저장소 동기화</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="btnOpenAdd" type="button" class="btn btn-primary">+ 새 쿠폰 등록</button>
+      </div>
+    </header>
+
+    <!-- 상단 실시간 요약 카드 3개 -->
+    <section class="summary-grid" aria-label="핵심 요약">
+      <div class="glass-card summary-card">
+        <div class="summary-label urgent">
+          <span>🚨 만료 임박 (D-7 이내)</span>
+          <span id="statUrgentBadge" class="pill tag-error">점검</span>
+        </div>
+        <div class="summary-main">
+          <span id="statUrgentCount" class="summary-value tabular">0건</span>
+          <span id="statUrgentValue" class="summary-sub tabular">정가 0원</span>
+        </div>
+        <div class="summary-sub">가격 인하(끌올) 또는 본인 직접 소진 결정</div>
+      </div>
+
+      <div class="glass-card summary-card">
+        <div class="summary-label market">
+          <span>🥕 당근 거래 진행중</span>
+          <span class="pill tag-warn">오사용 주의</span>
+        </div>
+        <div class="summary-main">
+          <span id="statMarketCount" class="summary-value tabular">판매 0 · 예약 0</span>
+          <span id="statMarketValue" class="summary-sub tabular">예상 0원</span>
+        </div>
+        <div class="summary-sub">판매중·예약중 쿠폰은 매장 사용 금지</div>
+      </div>
+
+      <div class="glass-card summary-card">
+        <div class="summary-label cash">
+          <span id="statMonthLabel">💰 이번 달 정산</span>
+          <span id="statCashRate" class="pill tag-success tabular">현금화율 0%</span>
+        </div>
+        <div class="summary-main">
+          <span id="statCashTotal" class="summary-value tabular">0원</span>
+          <span id="statSavedBrief" class="summary-sub tabular">절약 0원</span>
+        </div>
+        <div id="statBenefitTotal" class="summary-sub tabular">월 총 이벤트 혜택: 0원</div>
+      </div>
+    </section>
+
+    <!-- 메인 4탭 패널 -->
+    <main class="glass-card main-panel">
+      <div class="panel-header">
+        <div class="tab-strip" role="tablist">
+          <button type="button" role="tab" data-view="kanban" class="view-tab">📋 거래 칸반 보드</button>
+          <button type="button" role="tab" data-view="urgent" class="view-tab">⏰ 유효기간 임박</button>
+          <button type="button" role="tab" data-view="gallery" class="view-tab">🖼️ 카드 갤러리</button>
+          <button type="button" role="tab" data-view="settlement" class="view-tab">💰 월별 정산</button>
+        </div>
+
+        <div class="filter-bar">
+          <select id="filterCategory" class="select" aria-label="카테고리 필터">
+            <option value="ALL">카테고리: 전체</option>
+            <option value="카페/디저트">카페/디저트</option>
+            <option value="치킨/외식">치킨/외식</option>
+            <option value="편의점">편의점</option>
+            <option value="상품권">상품권</option>
+            <option value="플레이포인트">플레이포인트</option>
+            <option value="기타">기타</option>
+          </select>
+          <input id="searchInput" type="search" class="input" placeholder="쿠폰·출처·메모 검색..." aria-label="쿠폰 검색" />
+        </div>
+      </div>
+
+      <div id="viewHint" class="view-hint"></div>
+      <div id="viewContainer" class="view-body"></div>
+    </main>
+
+  </div>
+
+  <!-- 쿠폰 등록/수정 슬라이드 패널 -->
+  <dialog id="couponDialog" class="sheet-dialog" aria-labelledby="formTitle">
+    <form id="couponForm" class="dialog-inner" method="dialog">
+      <div class="dialog-head">
+        <h2 id="formTitle">+ 새 쿠폰 등록</h2>
+        <button id="btnCloseCouponDialog" type="button" class="btn btn-sm">닫기 ✕</button>
+      </div>
+
+      <div class="dialog-body">
+        <!-- 자주 쓰는 브랜드 원터치 선택 -->
+        <div class="field">
+          <label>빠른 브랜드 선택 (원터치)</label>
+          <div class="chip-wrap" id="quickBrandChips">
+            <button type="button" class="chip-btn" data-qbrand="스타벅스" data-qcat="카페/디저트">스타벅스</button>
+            <button type="button" class="chip-btn" data-qbrand="메가커피" data-qcat="카페/디저트">메가커피</button>
+            <button type="button" class="chip-btn" data-qbrand="BHC" data-qcat="치킨/외식">BHC</button>
+            <button type="button" class="chip-btn" data-qbrand="교촌치킨" data-qcat="치킨/외식">교촌치킨</button>
+            <button type="button" class="chip-btn" data-qbrand="CU" data-qcat="편의점">CU</button>
+            <button type="button" class="chip-btn" data-qbrand="GS25" data-qcat="편의점">GS25</button>
+            <button type="button" class="chip-btn" data-qbrand="신세계" data-qcat="상품권">신세계</button>
+            <button type="button" class="chip-btn" data-qbrand="배달의민족" data-qcat="상품권">배민</button>
+            <button type="button" class="chip-btn" data-qbrand="구글" data-qcat="플레이포인트">구글 포인트</button>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="field span-2">
+            <label for="fName">쿠폰명 *</label>
+            <input id="fName" class="input" type="text" required placeholder="예: 스타벅스 아메리카노 T" />
+          </div>
+
+          <div class="field">
+            <label for="fBrand">브랜드</label>
+            <input id="fBrand" class="input" type="text" placeholder="예: 스타벅스" />
+          </div>
+
+          <div class="field">
+            <label for="fCategory">카테고리</label>
+            <select id="fCategory" class="select">
+              <option value="카페/디저트">카페/디저트</option>
+              <option value="치킨/외식">치킨/외식</option>
+              <option value="편의점">편의점</option>
+              <option value="상품권">상품권</option>
+              <option value="플레이포인트">플레이포인트</option>
+              <option value="기타">기타</option>
+            </select>
+          </div>
+
+          <div class="field span-2">
+            <label>상태 (원터치 전환)</label>
+            <div id="statusChoiceGrid" class="status-grid"></div>
+          </div>
+
+          <div class="field">
+            <label for="fAcquired">📥 수신 날짜</label>
+            <input id="fAcquired" class="input tabular" type="date" />
+          </div>
+
+          <div class="field">
+            <label for="fExpiry">⏰ 유효기간 *</label>
+            <input id="fExpiry" class="input tabular" type="date" required />
+          </div>
+
+          <div class="field">
+            <label for="fListPrice">정가 (원)</label>
+            <input id="fListPrice" class="input tabular" type="number" inputmode="numeric" min="0" step="100" placeholder="4500" />
+          </div>
+
+          <div class="field">
+            <label for="fAskPrice">당근 희망가 (원)</label>
+            <input id="fAskPrice" class="input tabular" type="number" inputmode="numeric" min="0" step="100" placeholder="3700" />
+            <div class="chip-wrap" id="discountChips">
+              <button type="button" class="chip-btn" data-rate="0.8">80%</button>
+              <button type="button" class="chip-btn" data-rate="0.85">85%</button>
+              <button type="button" class="chip-btn" data-rate="0.9">90%</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="fSoldPrice">실제 판매가 (판매완료 시)</label>
+            <input id="fSoldPrice" class="input tabular" type="number" inputmode="numeric" min="0" step="100" placeholder="판매 완료 시 입력" />
+          </div>
+
+          <div class="field">
+            <label for="fCompletedDate">완료일 (사용/판매일)</label>
+            <input id="fCompletedDate" class="input tabular" type="date" />
+          </div>
+
+          <div class="field">
+            <label for="fStorage">🔐 원본 보관 위치</label>
+            <select id="fStorage" class="select">
+              <option value="삼성 보안 폴더">삼성 보안 폴더</option>
+              <option value="아이폰 가린 항목">아이폰 가린 항목</option>
+              <option value="PC 로컬 폴더">PC 로컬 폴더</option>
+              <option value="문자/카톡 원본">문자/카톡 원본</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="fPinLast4">핀번호 뒷4자리</label>
+            <input id="fPinLast4" class="input mono" type="text" maxlength="12" placeholder="예: 8421" />
+          </div>
+
+          <div class="field">
+            <label for="fSource">출처 (이벤트명)</label>
+            <input id="fSource" class="input" type="text" placeholder="예: 카드사 이벤트" />
+          </div>
+
+          <div class="field">
+            <label for="fLine">받은 회선</label>
+            <select id="fLine" class="select">
+              <option value="본회선">본회선</option>
+              <option value="서브1">서브1</option>
+              <option value="서브2">서브2</option>
+              <option value="기타">기타</option>
+            </select>
+          </div>
+
+          <div class="field span-2">
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--text);">
+              <input id="fExtendable" type="checkbox" />
+              유효기간 연장 가능 쿠폰 (카카오 선물하기 등)
+            </label>
+          </div>
+
+          <div class="field span-2">
+            <label for="fMemo">거래/사용 메모 (분쟁 대비 아카이브)</label>
+            <textarea id="fMemo" class="textarea" rows="2" placeholder="당근 게시일, 구매자 닉네임, 네고 여부, 사용처 등"></textarea>
+          </div>
+        </div>
+
+        <!-- 당근 판매글 실시간 자동 완성 + 원클릭 복사 -->
+        <div class="karrot-box">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <strong style="font-size:12px;">🥕 당근 판매글 자동 생성</strong>
+            <button id="btnCopyKarrot" type="button" class="btn btn-sm">📋 원클릭 복사</button>
+          </div>
+          <pre id="karrotPreview" class="karrot-pre"></pre>
+        </div>
+      </div>
+
+      <div class="dialog-foot">
+        <button id="btnDeleteCoupon" type="button" class="btn btn-danger hidden">삭제</button>
+        <div style="display:flex;gap:8px;margin-left:auto;">
+          <button id="btnCancelCoupon" type="button" class="btn">취소</button>
+          <button id="btnSubmitCoupon" type="submit" class="btn btn-primary">저장</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- GitHub 비공개 저장소 동기화 설정 & 백업 모달 -->
+  <dialog id="syncDialog" class="center-dialog" aria-labelledby="syncTitle">
+    <form id="syncForm" class="dialog-inner" method="dialog">
+      <div class="dialog-head">
+        <h2 id="syncTitle">⚙️ GitHub 비공개 저장소 동기화</h2>
+        <button id="btnCloseSync" type="button" class="btn btn-sm">닫기 ✕</button>
+      </div>
+
+      <div class="dialog-body">
+        <div class="hint-box">
+          <strong>🔐 안전한 완전 하이브리드 구조</strong><br />
+          • 앱 화면(GitHub Pages)에는 내 쿠폰 데이터가 전혀 포함되지 않습니다.<br />
+          • 실제 쿠폰 목록은 내 <strong>비공개(Private) GitHub 저장소</strong>의 JSON 파일에만 저장됩니다.<br />
+          • 입력한 토큰은 <strong>현재 기기 브라우저(localStorage)</strong>에만 보관됩니다.
+        </div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="ghOwner">GitHub 아이디 (Owner) *</label>
+            <input id="ghOwner" class="input" type="text" placeholder="예: ranzihee" autocomplete="username" />
+          </div>
+
+          <div class="field">
+            <label for="ghRepo">비공개 데이터 저장소명 *</label>
+            <input id="ghRepo" class="input" type="text" placeholder="예: gs-coupon-data" />
+          </div>
+
+          <div class="field span-2">
+            <label for="ghToken">GitHub Personal Access Token (Fine-grained PAT) *</label>
+            <input id="ghToken" class="input mono" type="password" placeholder="github_pat_..." autocomplete="off" />
+          </div>
+
+          <div class="field span-2">
+            <label for="ghPath">데이터 파일 경로 (기본값 권장)</label>
+            <input id="ghPath" class="input mono" type="text" value="data/coupons.json" />
+          </div>
+        </div>
+
+        <div id="syncTestResult" class="hint-box hidden"></div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:8px;padding-top:8px;border-top:1px solid var(--border);">
+          <button id="btnExportJson" type="button" class="btn btn-sm">💾 JSON 백업 다운로드</button>
+          <label class="btn btn-sm" style="cursor:pointer;">
+            📂 JSON 가져오기
+            <input id="inputImportJson" type="file" accept="application/json,.json" class="hidden" />
+          </label>
+          <button id="btnDisconnectGh" type="button" class="btn btn-sm btn-danger hidden" style="margin-left:auto;">연결 해제</button>
+        </div>
+      </div>
+
+      <div class="dialog-foot">
+        <button id="btnTestSync" type="button" class="btn">연결 테스트 &amp; 불러오기</button>
+        <button id="btnSaveSync" type="submit" class="btn btn-primary">설정 저장 &amp; 동기화</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
