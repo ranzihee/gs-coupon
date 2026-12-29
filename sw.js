@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gs-coupon-v2';
+const CACHE_NAME = 'gs-coupon-v3';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -32,7 +32,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, { cache: 'no-cache' })
       .then((res) => {
         if (res && res.status === 200 && res.type === 'basic') {
           const clone = res.clone();
