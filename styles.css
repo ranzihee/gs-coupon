@@ -751,6 +751,16 @@ dialog.center-dialog {
   border-color: var(--primary);
 }
 
+.memo-textarea {
+  field-sizing: content;
+  width: 100%;
+  height: auto;
+  min-block-size: 4lh;
+  max-block-size: 12lh;
+  resize: vertical;
+  line-height: 1.5;
+}
+
 .karrot-box {
   border-radius: 10px;
   border: 1px solid var(--border);
@@ -760,7 +770,34 @@ dialog.center-dialog {
   flex-direction: column;
   gap: 8px;
 }
-.karrot-pre {
+.karrot-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.karrot-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.karrot-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+}
+.karrot-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.karrot-textarea {
+  field-sizing: content;
+  width: 100%;
+  height: auto;
+  min-block-size: 6lh;
+  max-block-size: 18lh;
   margin: 0;
   padding: 10px;
   border-radius: 8px;
@@ -768,9 +805,19 @@ dialog.center-dialog {
   border: 1px solid var(--border);
   font-family: inherit;
   font-size: 12px;
-  white-space: pre-wrap;
   line-height: 1.55;
   color: var(--text);
+  resize: vertical;
+}
+.karrot-textarea:focus {
+  background: var(--surface);
+  border-color: var(--primary);
+}
+.karrot-hint {
+  margin: 0;
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.4;
 }
 
 .hint-box {

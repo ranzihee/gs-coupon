@@ -54,6 +54,7 @@
   let selectedMonth = getTodayStr().slice(0, 7); // 'YYYY-MM' 또는 'ALL'
   let editingId = null;
   let formStatus = '보유중';
+  let karrotManuallyEdited = false;
   let urgentSort = { key: 'dday', dir: 'asc' };
   let settleSort = { key: 'completedDate', dir: 'desc' };
 
@@ -692,7 +693,7 @@
                   </td>
                   <td class="text-right tabular">${r >= 0 ? `${r}%` : '-'}</td>
                   <td class="mono" style="color:var(--text-muted);">${c.pinLast4 ? `•••• ${esc(c.pinLast4)}` : '-'}</td>
-                  <td style="color:var(--text-muted);max-width:240px;overflow:hidden;text-overflow:ellipsis;">${esc(c.memo || '-')}</td>
+                  <td style="color:var(--text-muted);max-width:240px;overflow:hidden;text-overflow:ellipsis;" title="${esc(c.memo || '')}">${esc((c.memo || '-').replace(/\s+/g, ' '))}</td>
                 </tr>
               `;
             }).join('')}
@@ -813,15 +814,50 @@
     });
   }
 
-  function updateKarrotPreview() {
+  function extractUsageGuideFromMemo(memoText) {
+    if (!memoText) return '';
+    return String(memoText)
+      .split(/\r?\n/)
+      .map((line) => line.trimEnd())
+      .filter((line) => !/^\s*발신\s*[:：]/.test(line))
+      .join('\n')
+      .trim();
+  }
+
+  function buildKarrotText() {
     const name = document.getElementById('fName').value.trim() || '(쿠폰명)';
     const lp = document.getElementById('fListPrice').value;
     const ap = document.getElementById('fAskPrice').value || lp;
     const exp = document.getElementById('fExpiry').value || 'YYYY-MM-DD';
     const ext = document.getElementById('fExtendable').checked ? ' (연장 가능)' : '';
+    const guide = extractUsageGuideFromMemo(document.getElementById('fMemo').value);
 
-    document.getElementById('karrotPreview').textContent =
-      `[판매] ${name} 기프티콘\n• 정가: ${lp ? won(lp) : '-'} → 판매가: ${ap ? won(ap) : '-'}\n• 유효기간: ${exp}까지${ext}\n• 입금 확인 후 바로 바코드 이미지 보내드립니다!`;
+    const lines = [
+      `[판매] ${name} 기프티콘`,
+      `• 정가: ${lp ? won(lp) : '-'} → 판매가: ${ap ? won(ap) : '-'}`,
+      `• 유효기간: ${exp}까지${ext}`,
+      `• 입금 확인 후 바로 쿠폰(바코드) 보내드립니다!`
+    ];
+
+    if (guide) {
+      const hasHeader = /^(\[?(이용\s*안내|사용\s*방법|쿠폰\s*코드\s*사용\s*방법|주의\s*사항)\]?)/.test(guide);
+      lines.push('');
+      lines.push(hasHeader ? guide : `[이용안내]\n${guide}`);
+    }
+
+    return lines.join('\n');
+  }
+
+  function syncKarrotBadge() {
+    const badge = document.getElementById('karrotEditedBadge');
+    if (badge) badge.classList.toggle('hidden', !karrotManuallyEdited);
+  }
+
+  function updateKarrotPreview(force = false) {
+    if (karrotManuallyEdited && !force) return;
+    if (force) karrotManuallyEdited = false;
+    document.getElementById('karrotPreview').value = buildKarrotText();
+    syncKarrotBadge();
   }
 
   function openCouponDialog(id = null) {
@@ -849,7 +885,15 @@
     document.getElementById('fMemo').value = c?.memo || '';
 
     renderStatusChoices();
-    updateKarrotPreview();
+    const savedKarrot = (c?.karrotText || '').trim();
+    if (savedKarrot) {
+      karrotManuallyEdited = true;
+      document.getElementById('karrotPreview').value = savedKarrot;
+      syncKarrotBadge();
+    } else {
+      karrotManuallyEdited = false;
+      updateKarrotPreview(true);
+    }
     couponDialog.showModal();
   }
 
@@ -978,14 +1022,26 @@
       });
     });
 
-    ['fName', 'fListPrice', 'fAskPrice', 'fExpiry', 'fExtendable'].forEach((id) => {
-      document.getElementById(id).addEventListener('input', updateKarrotPreview);
-      document.getElementById(id).addEventListener('change', updateKarrotPreview);
+    ['fName', 'fListPrice', 'fAskPrice', 'fExpiry', 'fExtendable', 'fMemo'].forEach((id) => {
+      document.getElementById(id).addEventListener('input', () => updateKarrotPreview(false));
+      document.getElementById(id).addEventListener('change', () => updateKarrotPreview(false));
+    });
+
+    // 당근 판매글 직접 수정 감지
+    document.getElementById('karrotPreview').addEventListener('input', () => {
+      karrotManuallyEdited = true;
+      syncKarrotBadge();
+    });
+
+    // 당근 판매글 다시 생성
+    document.getElementById('btnResetKarrot').addEventListener('click', () => {
+      updateKarrotPreview(true);
+      showToast('🥕 당근 판매글을 다시 생성했습니다');
     });
 
     // 당근 판매글 복사
     document.getElementById('btnCopyKarrot').addEventListener('click', async () => {
-      const text = document.getElementById('karrotPreview').textContent;
+      const text = document.getElementById('karrotPreview').value;
       await copyText(text);
       showToast('🥕 당근 판매글을 복사했습니다');
     });
@@ -1000,6 +1056,7 @@
       const askPriceRaw = document.getElementById('fAskPrice').value;
       const soldPriceRaw = document.getElementById('fSoldPrice').value;
       const completedDateRaw = document.getElementById('fCompletedDate').value;
+      const karrotValue = document.getElementById('karrotPreview').value.trim();
 
       const record = {
         id: editingId || `cp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -1019,6 +1076,7 @@
         source: document.getElementById('fSource').value.trim(),
         line: document.getElementById('fLine').value,
         memo: document.getElementById('fMemo').value.trim(),
+        karrotText: karrotManuallyEdited ? karrotValue : '',
         updatedAt: new Date().toISOString()
       };
 

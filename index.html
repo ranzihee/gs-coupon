@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
-  <link rel="stylesheet" href="./styles.css?v=2" />
+  <link rel="stylesheet" href="./styles.css?v=3" />
 </head>
 <body class="pastel-peach">
   <div class="app-shell">
@@ -246,18 +246,25 @@
           </div>
 
           <div class="field span-2">
-            <label for="fMemo">거래/사용 메모 (분쟁 대비 아카이브)</label>
-            <textarea id="fMemo" class="textarea" rows="2" placeholder="당근 게시일, 구매자 닉네임, 네고 여부, 사용처 등"></textarea>
+            <label for="fMemo">거래/사용 메모 · 이용안내 (당근 판매글 반영)</label>
+            <textarea id="fMemo" class="textarea memo-textarea" rows="4" placeholder="쿠폰 이용안내/사용방법, 발신번호(판매글 자동 제외), 거래 메모 등"></textarea>
           </div>
         </div>
 
-        <!-- 당근 판매글 실시간 자동 완성 + 원클릭 복사 -->
+        <!-- 당근 판매글 실시간 자동 완성 + 직접 수정 + 원클릭 복사 -->
         <div class="karrot-box">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <strong style="font-size:12px;">🥕 당근 판매글 자동 생성</strong>
-            <button id="btnCopyKarrot" type="button" class="btn btn-sm">📋 원클릭 복사</button>
+          <div class="karrot-head">
+            <div class="karrot-title-wrap">
+              <label for="karrotPreview" class="karrot-title">🥕 당근 판매글 자동 생성</label>
+              <span id="karrotEditedBadge" class="pill tag-primary hidden">직접 수정됨</span>
+            </div>
+            <div class="karrot-actions">
+              <button id="btnResetKarrot" type="button" class="btn btn-sm" title="입력 정보와 메모로 당근 판매글 다시 생성">🔄 다시 생성</button>
+              <button id="btnCopyKarrot" type="button" class="btn btn-sm">📋 원클릭 복사</button>
+            </div>
           </div>
-          <pre id="karrotPreview" class="karrot-pre"></pre>
+          <textarea id="karrotPreview" class="textarea karrot-textarea" rows="6" placeholder="당근 판매글이 자동 생성됩니다. 직접 수정할 수 있습니다."></textarea>
+          <p class="karrot-hint">직접 수정한 내용은 쿠폰 저장 시 함께 저장되며, <strong>🔄 다시 생성</strong>을 누르면 입력값·메모 기준으로 새로 작성됩니다.</p>
         </div>
       </div>
 
@@ -330,6 +337,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./app.js?v=2"></script>
+  <script src="./app.js?v=3"></script>
 </body>
 </html>
